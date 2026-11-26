@@ -102,9 +102,13 @@ export default function EditReminderScreen() {
 
         <TouchableOpacity
           activeOpacity={0.7}
-          onPress={() =>
-            router.back()
-          }
+          onPress={() => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/(tabs)/reminder");
+    }
+  }}
         >
 
           <BlurView

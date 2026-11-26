@@ -6,6 +6,8 @@ interface AuthStore {
 
   isLoggedIn: boolean;
 
+  isProfileCompleted: boolean;
+
   setPhone: (
     phone: string
   ) => void;
@@ -13,6 +15,13 @@ interface AuthStore {
   login: () => void;
 
   logout: () => void;
+
+  completeProfile: () => void;
+
+  restoreAuth: (
+    loggedIn: boolean,
+    profileCompleted: boolean
+  ) => void;
 }
 
 export const useAuthStore =
@@ -22,6 +31,8 @@ export const useAuthStore =
       phone: "",
 
       isLoggedIn: false,
+
+      isProfileCompleted: false,
 
       setPhone: (phone) =>
         set({ phone }),
@@ -34,7 +45,23 @@ export const useAuthStore =
       logout: () =>
         set({
           isLoggedIn: false,
+          isProfileCompleted: false,
           phone: "",
+        }),
+
+      completeProfile: () =>
+        set({
+          isProfileCompleted: true,
+        }),
+
+      restoreAuth: (
+        loggedIn,
+        profileCompleted
+      ) =>
+        set({
+          isLoggedIn: loggedIn,
+          isProfileCompleted:
+            profileCompleted,
         }),
     })
   );

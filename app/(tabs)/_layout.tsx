@@ -95,7 +95,7 @@ export default function TabLayout() {
         tabBarBackground: () => (
           <BlurView
             tint="dark"
-            intensity={60}
+            intensity={100}
             className="flex-1 overflow-hidden rounded-[50px] border border-white/15 bg-[#0F172A]/90"
           />
         ),
@@ -151,6 +151,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="contacts"
         options={{
+          headerShown: false,
           title: "Contacts",
 
           tabBarIcon: ({
@@ -184,6 +185,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="settings"
         options={{
+          headerShown: false,
           title: "Settings",
 
           tabBarIcon: ({

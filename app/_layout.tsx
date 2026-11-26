@@ -1,54 +1,77 @@
+// app/_layout.tsx
 import "../global.css";
 import { Stack, router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { ActivityIndicator, View } from "react-native";
 import { useAuthStore } from "../hooks/useAuthStore";
+import { registerForPushNotifications, setupNotificationListeners } from "../lib/notifications";
 
 export default function RootLayout() {
-  // 1. Maniye ki aapke store mein ek 'isAuthenticated' state hai
-  const { login, isAuthenticated } = useAuthStore();
+  const { restoreAuth, isLoggedIn, isProfileCompleted } = useAuthStore();
   const [loading, setLoading] = useState(true);
+  const cleanupRef = useRef<(() => void) | null>(null);
 
-  // Auth check karne ke liye effect
+  // ── RESTORE SESSION ──────────────────────────────────────────────────────
   useEffect(() => {
-    const checkLogin = async () => {
+    (async () => {
       try {
-        const user = await AsyncStorage.getItem("loggedInUser");
-        if (user) {
-          login(); // Isse aapke store ki state (isAuthenticated) true ho jayegi
-        }
-      } catch (error) {
-        console.log("Auth storage error:", error);
+        const saved = await AsyncStorage.getItem("loggedInUser");
+        if (!saved) { restoreAuth(false, false); return; }
+        const parsed = JSON.parse(saved);
+        restoreAuth(true, !!parsed.profileCompleted);
+      } catch (_) {
+        restoreAuth(false, false);
       } finally {
         setLoading(false);
       }
-    };
-
-    checkLogin();
+    })();
   }, []);
 
-  // Navigation ko handle karne ke liye alag effect, jab layout completely ready ho
+  // ── PUSH NOTIFICATION SETUP (after login) ────────────────────────────────
+  useEffect(() => {
+    if (!isLoggedIn || !isProfileCompleted) return;
+
+    // Register token (async, non-blocking)
+    registerForPushNotifications();
+
+    // Handle notification taps
+    const cleanup = setupNotificationListeners(
+      (_notification) => {
+        // Notification received while app open — could show in-app banner here
+      },
+      (response) => {
+        const data = response.notification.request.content.data as any;
+        if (data?.convId) {
+          router.push({
+            pathname: "/contact-details",
+            params: { conversationId: data.convId, name: data.senderName ?? "Contact", contactId: data.senderPhone ?? "" },
+          });
+        } else if (data?.reminderId) {
+          router.push({ pathname: "/reminder-details", params: { id: data.reminderId } });
+        }
+      }
+    );
+
+    cleanupRef.current = cleanup;
+    return () => cleanupRef.current?.();
+  }, [isLoggedIn, isProfileCompleted]);
+
+  // ── NAVIGATION ────────────────────────────────────────────────────────────
   useEffect(() => {
     if (loading) return;
+    if (!isLoggedIn)           { router.replace("/(auth)/login");           return; }
+    if (!isProfileCompleted)   { router.replace("/(auth)/profile-setup");   return; }
+    router.replace("/(tabs)/reminder");
+  }, [loading, isLoggedIn, isProfileCompleted]);
 
-    if (isAuthenticated) {
-      router.replace("/(tabs)/reminder");
-    } else {
-      // Agar user logged in nahi hai, toh use login screen par bhejein
-      router.replace("/login"); 
-    }
-  }, [loading, isAuthenticated]);
-
-  // Jab tak storage check ho raha hai, tab tak splash ya blank dikhayein
   if (loading) {
-    return null; // Aap yahan ActivityIndicator ya Splash Screen bhi laga sakte hain
+    return (
+      <View className="flex-1 items-center justify-center bg-[#020617]">
+        <ActivityIndicator size="large" color="#67E8F9" />
+      </View>
+    );
   }
 
-  return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-      }}
-    />
-  );
+  return <Stack screenOptions={{ headerShown: false }} />;
 }

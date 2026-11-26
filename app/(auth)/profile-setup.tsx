@@ -8,16 +8,33 @@ import {
   TextInput,
   TouchableOpacity,
   ScrollView,
+  ActivityIndicator,
 } from "react-native";
 
-import { SafeAreaView }
-from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+} from "react-native-safe-area-context";
 
-import { router }
-from "expo-router";
+import {
+  router,
+} from "expo-router";
 
-import { Ionicons }
-from "@expo/vector-icons";
+import {
+  Ionicons,
+} from "@expo/vector-icons";
+
+import AsyncStorage
+from "@react-native-async-storage/async-storage";
+
+import {
+  doc,
+  setDoc,
+  getDoc,
+} from "firebase/firestore";
+
+import {
+  db,
+} from "../../lib/firebase";
 
 import {
   useAuthStore,
@@ -29,6 +46,13 @@ import {
 
 export default function
 ProfileSetupScreen() {
+
+  // ======================
+  // STATES
+  // ======================
+
+  const [loading, setLoading] =
+    useState(false);
 
   const [name, setName] =
     useState("");
@@ -45,102 +69,209 @@ ProfileSetupScreen() {
   const [city, setCity] =
     useState("");
 
+  // ======================
+  // STORES
+  // ======================
+
   const {
     phone,
+    completeProfile,
   } = useAuthStore();
 
   const {
     setUser,
   } = useUserStore();
 
+  // ======================
+  // CONTINUE
+  // ======================
+
   const handleContinue =
-    () => {
+    async () => {
 
-    if (!name.trim()) {
+      // STOP MULTIPLE CLICKS
 
-      alert(
-        "Please enter your name"
-      );
+      if (loading) {
 
-      return;
-    }
+        return;
+      }
 
-    if (!username.trim()) {
+      // VALIDATION
 
-      alert(
-        "Please enter username"
-      );
+      if (!name.trim()) {
 
-      return;
-    }
+        alert(
+          "Please enter your name"
+        );
 
-    setUser({
+        return;
+      }
 
-      uid:
-        Date.now().toString(),
+      if (!username.trim()) {
 
-      phone,
+        alert(
+          "Please enter username"
+        );
 
-      name,
+        return;
+      }
 
-      username,
+      try {
 
-      email,
+        setLoading(true);
 
-      bio,
+        // ======================
+        // CHECK EXISTING USER
+        // ======================
 
-      city,
-    });
+        const userRef =
+          doc(
+            db,
+            "users",
+            phone
+          );
 
-    router.replace(
-      "/(tabs)/reminder"
-    );
-  };
+        const existingUser =
+          await getDoc(
+            userRef
+          );
+
+        // ======================
+        // USER DATA
+        // ======================
+
+        const userData = {
+
+          uid: phone,
+
+          phone,
+
+          name,
+
+          username,
+
+          email,
+
+          bio,
+
+          city,
+
+          friends: [],
+
+          friendRequests: [],
+
+          sentRequests: [],
+
+          groups: [],
+
+          isOnline: true,
+
+          lastSeen:
+            Date.now(),
+        };
+
+        // ======================
+        // SAVE ONLY IF NEW
+        // ======================
+
+        if (
+          !existingUser.exists()
+        ) {
+
+          await setDoc(
+            userRef,
+            userData
+          );
+        }
+
+        // ======================
+        // LOCAL STORE
+        // ======================
+
+        setUser(userData);
+
+        // ======================
+        // STORAGE
+        // ======================
+
+        await AsyncStorage.setItem(
+
+          "loggedInUser",
+
+          JSON.stringify({
+
+            phone,
+
+            profileCompleted: true,
+          })
+        );
+
+        // ======================
+        // AUTH STATE
+        // ======================
+
+        completeProfile();
+
+        // ======================
+        // NAVIGATE
+        // ======================
+
+        router.replace(
+          "/(tabs)/reminder"
+        );
+
+      } catch (error) {
+
+        console.log(
+          "PROFILE ERROR:",
+          error
+        );
+
+        alert(
+          "Error saving profile"
+        );
+
+      } finally {
+
+        setLoading(false);
+      }
+    };
 
   return (
 
     <SafeAreaView
-      className="flex-1 bg-slate-950"
+      className="flex-1 bg-[#020617]"
     >
 
       {/* BG */}
 
-      <View
-        className="absolute top-[-50] left-[-50] h-72 w-72 rounded-full bg-blue-600/30"
-      />
+      <View className="absolute -top-20 -left-20 h-72 w-72 rounded-full bg-blue-500/20" />
 
-      <View
-        className="absolute bottom-[50] h-80 w-80 rounded-full bg-indigo-500/20"
-      />
+      <View className="absolute bottom-0 -right-20 h-72 w-72 rounded-full bg-cyan-400/10" />
 
-      <View
-        className="absolute top-[30%] right-[-20] h-60 w-60 rounded-full bg-cyan-500/20"
-      />
+      <View className="absolute top-[35%] right-[-40] h-64 w-64 rounded-full bg-indigo-500/20" />
 
       <ScrollView
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator={
+          false
+        }
+
         contentContainerStyle={{
-          paddingBottom: 50,
+          paddingBottom: 60,
         }}
       >
 
-        <View
-          className="flex-1 justify-center px-6 pt-12"
-        >
+        <View className="px-6 pt-12">
 
           {/* CARD */}
 
-          <View
-            className="rounded-[32px] border border-white/15 bg-white/10 p-6"
-          >
+          <View className="overflow-hidden rounded-[35px] border border-white/10 bg-white/10 p-6">
 
             {/* TOP */}
 
             <View className="items-center">
 
-              <View
-                className="h-24 w-24 items-center justify-center rounded-full bg-cyan-500"
-              >
+              <View className="h-24 w-24 items-center justify-center rounded-full bg-cyan-500">
 
                 <Ionicons
                   name="person"
@@ -150,17 +281,13 @@ ProfileSetupScreen() {
 
               </View>
 
-              <Text
-                className="mt-5 text-3xl font-extrabold text-white"
-              >
+              <Text className="mt-5 text-3xl font-extrabold text-white">
 
                 Profile Setup
 
               </Text>
 
-              <Text
-                className="mt-2 text-center text-sm text-slate-300"
-              >
+              <Text className="mt-2 text-center text-sm text-slate-300">
 
                 Complete your profile
                 to continue
@@ -169,23 +296,19 @@ ProfileSetupScreen() {
 
             </View>
 
-            {/* INPUTS */}
+            {/* FORM */}
 
             <View className="mt-10">
 
               {/* NAME */}
 
-              <Text
-                className="mb-2 text-xs font-bold uppercase text-slate-300"
-              >
+              <Text className="mb-2 text-xs font-bold uppercase text-slate-300">
 
                 Full Name
 
               </Text>
 
-              <View
-                className="mb-5 rounded-2xl border border-white/20 bg-white/5 px-4"
-              >
+              <View className="mb-5 rounded-2xl border border-white/20 bg-white/5 px-4">
 
                 <TextInput
                   placeholder="Enter full name"
@@ -199,22 +322,19 @@ ProfileSetupScreen() {
 
               {/* USERNAME */}
 
-              <Text
-                className="mb-2 text-xs font-bold uppercase text-slate-300"
-              >
+              <Text className="mb-2 text-xs font-bold uppercase text-slate-300">
 
                 Username
 
               </Text>
 
-              <View
-                className="mb-5 rounded-2xl border border-white/20 bg-white/5 px-4"
-              >
+              <View className="mb-5 rounded-2xl border border-white/20 bg-white/5 px-4">
 
                 <TextInput
                   placeholder="@username"
                   value={username}
                   onChangeText={setUsername}
+                  autoCapitalize="none"
                   className="py-4 text-base text-white"
                   placeholderTextColor="rgba(255,255,255,0.4)"
                 />
@@ -223,23 +343,20 @@ ProfileSetupScreen() {
 
               {/* EMAIL */}
 
-              <Text
-                className="mb-2 text-xs font-bold uppercase text-slate-300"
-              >
+              <Text className="mb-2 text-xs font-bold uppercase text-slate-300">
 
                 Email
 
               </Text>
 
-              <View
-                className="mb-5 rounded-2xl border border-white/20 bg-white/5 px-4"
-              >
+              <View className="mb-5 rounded-2xl border border-white/20 bg-white/5 px-4">
 
                 <TextInput
                   placeholder="Enter email"
                   value={email}
                   onChangeText={setEmail}
                   keyboardType="email-address"
+                  autoCapitalize="none"
                   className="py-4 text-base text-white"
                   placeholderTextColor="rgba(255,255,255,0.4)"
                 />
@@ -248,17 +365,13 @@ ProfileSetupScreen() {
 
               {/* CITY */}
 
-              <Text
-                className="mb-2 text-xs font-bold uppercase text-slate-300"
-              >
+              <Text className="mb-2 text-xs font-bold uppercase text-slate-300">
 
                 City
 
               </Text>
 
-              <View
-                className="mb-5 rounded-2xl border border-white/20 bg-white/5 px-4"
-              >
+              <View className="mb-5 rounded-2xl border border-white/20 bg-white/5 px-4">
 
                 <TextInput
                   placeholder="Enter city"
@@ -272,17 +385,13 @@ ProfileSetupScreen() {
 
               {/* BIO */}
 
-              <Text
-                className="mb-2 text-xs font-bold uppercase text-slate-300"
-              >
+              <Text className="mb-2 text-xs font-bold uppercase text-slate-300">
 
                 Bio
 
               </Text>
 
-              <View
-                className="rounded-2xl border border-white/20 bg-white/5 px-4"
-              >
+              <View className="rounded-2xl border border-white/20 bg-white/5 px-4">
 
                 <TextInput
                   placeholder="Tell something about yourself..."
@@ -299,21 +408,15 @@ ProfileSetupScreen() {
 
               {/* PHONE */}
 
-              <View
-                className="mt-5 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 p-4"
-              >
+              <View className="mt-5 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 p-4">
 
-                <Text
-                  className="text-xs uppercase text-cyan-300"
-                >
+                <Text className="text-xs uppercase text-cyan-300">
 
                   Verified Phone
 
                 </Text>
 
-                <Text
-                  className="mt-1 text-base font-bold text-white"
-                >
+                <Text className="mt-1 text-base font-bold text-white">
 
                   +91 {phone}
 
@@ -325,35 +428,34 @@ ProfileSetupScreen() {
 
               <TouchableOpacity
                 activeOpacity={0.8}
+                disabled={loading}
                 onPress={handleContinue}
-                className="mt-8 items-center rounded-2xl bg-cyan-500 py-4"
+
+                className={`mt-8 items-center rounded-2xl py-4 ${
+                  loading
+                    ? "bg-cyan-700"
+                    : "bg-cyan-500"
+                }`}
               >
 
-                <Text
-                  className="text-base font-bold text-white"
-                >
+                {loading ? (
 
-                  Continue
+                  <ActivityIndicator
+                    color="white"
+                  />
 
-                </Text>
+                ) : (
+
+                  <Text className="text-base font-bold text-white">
+
+                    Continue
+
+                  </Text>
+                )}
 
               </TouchableOpacity>
 
             </View>
-
-          </View>
-
-          {/* FOOTER */}
-
-          <View className="mt-8">
-
-            <Text
-              className="text-center text-xs text-slate-500"
-            >
-
-              Made with 💙 for friendly connections
-
-            </Text>
 
           </View>
 

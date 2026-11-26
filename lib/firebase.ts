@@ -5,13 +5,15 @@ import {
   getReactNativePersistence,
 } from "firebase/auth";
 
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage
+from "@react-native-async-storage/async-storage";
 
 import {
   getFirestore,
 } from "firebase/firestore";
 
 const firebaseConfig = {
+
   apiKey:
     "AIzaSyB_jBJqX5Ga6tJJJV8DEPq-dE3dUA74nxI",
 
@@ -45,3 +47,5 @@ export const auth =
 
 export const db =
   getFirestore(app);
+
+export default app;

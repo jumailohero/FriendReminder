@@ -7,42 +7,93 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  ActivityIndicator,
 } from "react-native";
 
-import { SafeAreaView }
-from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+} from "react-native-safe-area-context";
 
-import { router }
-from "expo-router";
+import {
+  BlurView,
+} from "expo-blur";
 
-import { Ionicons }
-from "@expo/vector-icons";
+import {
+  Ionicons,
+} from "@expo/vector-icons";
+
+import {
+  router,
+} from "expo-router";
 
 import AsyncStorage
 from "@react-native-async-storage/async-storage";
 
 import {
+  doc,
+  getDoc,
+} from "firebase/firestore";
+
+import {
+  db,
+} from "../../lib/firebase";
+
+import {
   useAuthStore,
 } from "../../hooks/useAuthStore";
 
-export default function
-OtpScreen() {
+import {
+  useUserStore,
+} from "../../hooks/useUserStore";
+
+export default function OtpScreen() {
+
+  // ======================
+  // STATES
+  // ======================
 
   const [otp, setOtp] =
     useState("");
 
+  const [loading, setLoading] =
+    useState(false);
+
+  // ======================
+  // STORES
+  // ======================
+
   const {
-    phone,
     login,
+    phone,
+    completeProfile,
   } = useAuthStore();
 
-  const handleVerifyOtp =
+  const {
+    setUser,
+  } = useUserStore();
+
+  // ======================
+  // VERIFY OTP
+  // ======================
+
+  const handleVerify =
     async () => {
 
-      if (otp !== "123456") {
+      // STOP MULTIPLE CLICKS
+
+      if (loading) {
+
+        return;
+      }
+
+      // OTP CHECK
+
+      if (
+        otp !== "123456"
+      ) {
 
         alert(
-          "Invalid OTP\nUse: 123456"
+          "Demo OTP: 123456"
         );
 
         return;
@@ -50,11 +101,83 @@ OtpScreen() {
 
       try {
 
+        setLoading(true);
+
+        // ======================
+        // CHECK EXISTING USER
+        // ======================
+
+        const userRef =
+          doc(
+            db,
+            "users",
+            phone
+          );
+
+        const userSnap =
+          await getDoc(
+            userRef
+          );
+
+        // ======================
+        // OLD USER
+        // ======================
+
+        if (
+          userSnap.exists()
+        ) {
+
+          const userData =
+            userSnap.data();
+
+          // SAVE USER STORE
+
+          setUser(
+            userData as any
+          );
+
+          // SAVE STORAGE
+
+          await AsyncStorage.setItem(
+
+            "loggedInUser",
+
+            JSON.stringify({
+
+              phone,
+
+              profileCompleted: true,
+            })
+          );
+
+          // AUTH
+
+          login();
+
+          completeProfile();
+
+          // NAVIGATE
+
+          router.replace(
+            "/(tabs)/reminder"
+          );
+
+          return;
+        }
+
+        // ======================
+        // NEW USER
+        // ======================
+
         await AsyncStorage.setItem(
+
           "loggedInUser",
 
           JSON.stringify({
+
             phone,
+
+            profileCompleted: false,
           })
         );
 
@@ -66,7 +189,18 @@ OtpScreen() {
 
       } catch (error) {
 
-        console.log(error);
+        console.log(
+          "OTP ERROR:",
+          error
+        );
+
+        alert(
+          "Something went wrong"
+        );
+
+      } finally {
+
+        setLoading(false);
       }
     };
 
@@ -78,73 +212,42 @@ OtpScreen() {
 
       {/* BG */}
 
-      <View
-        className="absolute top-[-80] left-[-80] h-80 w-80 rounded-full bg-blue-600/30"
-      />
+      <View className="absolute top-[-100] left-[-100] h-80 w-80 rounded-full bg-cyan-500/20" />
 
-      <View
-        className="absolute top-[35%] right-[-60] h-72 w-72 rounded-full bg-cyan-500/20"
-      />
+      <View className="absolute bottom-[-100] right-[-100] h-80 w-80 rounded-full bg-blue-500/20" />
 
-      <View
-        className="absolute bottom-[5%] left-[-40] h-64 w-64 rounded-full bg-indigo-500/20"
-      />
+      {/* CONTENT */}
 
-      <View
-        className="flex-1 justify-center px-6"
-      >
+      <View className="flex-1 justify-center px-6">
 
-        {/* BACK BUTTON */}
+        <BlurView
+          intensity={70}
+          tint="dark"
 
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={() =>
-            router.back()
-          }
-          className="absolute left-6 top-14 h-12 w-12 items-center justify-center rounded-full border border-white/15 bg-white/10"
-        >
-
-          <Ionicons
-            name="arrow-back"
-            size={24}
-            color="white"
-          />
-
-        </TouchableOpacity>
-
-        {/* CARD */}
-
-        <View
-          className="mt-12 rounded-[32px] border border-white/15 bg-white/10 p-6"
+          className="rounded-[40px] border border-white/10 bg-white/10 p-6"
         >
 
           {/* TOP */}
 
           <View className="items-center">
 
-            <View
-              className="h-24 w-24 items-center justify-center rounded-full bg-cyan-500"
-            >
+            <View className="h-24 w-24 items-center justify-center rounded-full bg-cyan-500">
 
               <Ionicons
                 name="shield-checkmark"
-                size={46}
+                size={45}
                 color="white"
               />
 
             </View>
 
-            <Text
-              className="mt-5 text-3xl font-extrabold text-white"
-            >
+            <Text className="mt-6 text-3xl font-bold text-white">
 
               Verify OTP
 
             </Text>
 
-            <Text
-              className="mt-2 text-center text-sm text-slate-300"
-            >
+            <Text className="mt-2 text-slate-300">
 
               OTP sent to +91 {phone}
 
@@ -152,67 +255,66 @@ OtpScreen() {
 
           </View>
 
-          {/* INPUT */}
+          {/* OTP INPUT */}
 
-          <View className="mt-10">
+          <TextInput
+            value={otp}
 
-            <Text
-              className="mb-2 text-xs font-bold uppercase text-slate-400"
-            >
+            onChangeText={setOtp}
 
-              OTP Code
+            keyboardType="number-pad"
 
-            </Text>
+            maxLength={6}
 
-            <View
-              className="rounded-2xl border border-white/20 bg-white/5 px-4"
-            >
+            placeholder="123456"
 
-              <TextInput
-                placeholder="123456"
-                keyboardType="number-pad"
-                maxLength={6}
-                value={otp}
-                onChangeText={setOtp}
-                className="py-4 text-center text-2xl font-black tracking-[12px] text-white"
-                placeholderTextColor="rgba(255,255,255,0.25)"
+            placeholderTextColor="#94A3B8"
+
+            className="mt-10 rounded-2xl border border-white/10 bg-white/5 px-5 py-5 text-center text-2xl font-bold tracking-[10px] text-white"
+          />
+
+          {/* VERIFY BUTTON */}
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+
+            disabled={loading}
+
+            onPress={handleVerify}
+
+            className={`mt-8 rounded-2xl py-5 ${
+              loading
+                ? "bg-cyan-700"
+                : "bg-cyan-500"
+            }`}
+          >
+
+            {loading ? (
+
+              <ActivityIndicator
+                color="white"
               />
 
-            </View>
+            ) : (
 
-            {/* VERIFY BUTTON */}
-
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={
-                handleVerifyOtp
-              }
-              className="mt-6 items-center rounded-2xl bg-cyan-500 py-4"
-            >
-
-              <Text
-                className="text-base font-bold text-white"
-              >
+              <Text className="text-center text-lg font-bold text-white">
 
                 Verify OTP
 
               </Text>
+            )}
 
-            </TouchableOpacity>
+          </TouchableOpacity>
 
-            {/* DEMO */}
+          {/* DEMO OTP */}
 
-            <Text
-              className="mt-4 text-center text-xs text-cyan-300"
-            >
+          <Text className="mt-5 text-center text-cyan-300">
 
-              Demo OTP: 123456
+            Demo OTP: 123456
 
-            </Text>
+          </Text>
 
-          </View>
-
-        </View>
+        </BlurView>
 
       </View>
 

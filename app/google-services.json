@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "75427554757",
+    "project_id": "friendly-reminder-jumailohero",
+    "storage_bucket": "friendly-reminder-jumailohero.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:75427554757:android:86338933f8a787f20dd7ac",
+        "android_client_info": {
+          "package_name": "com.sundram.friendlyreminder"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB_jBJqX5Ga6tJJJV8DEPq-dE3dUA74nxI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
